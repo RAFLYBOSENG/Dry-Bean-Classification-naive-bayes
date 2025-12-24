@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Results - Dry Bean Classification</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: #f5f5f5;
+      }
+
+      nav {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        background-color: rgba(0, 0, 0, 0.8);
+        padding: 15px 30px;
+        display: flex;
+        gap: 20px;
+        z-index: 1000;
+      }
+
+      nav a {
+        color: white;
+        text-decoration: none;
+        padding: 10px 20px;
+        border-radius: 5px;
+        transition: background 0.3s;
+      }
+
+      nav a:hover {
+        background-color: #667eea;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 80px auto 40px;
+        padding: 20px;
+      }
+
+      h1 {
+        color: #333;
+        margin-bottom: 30px;
+        text-align: center;
+      }
+
+      .result-card {
+        background: white;
+        padding: 25px;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        margin-bottom: 30px;
+      }
+
+      .result-card h2 {
+        color: #333;
+        margin-bottom: 20px;
+        border-bottom: 2px solid #667eea;
+        padding-bottom: 10px;
+      }
+
+      .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+        margin-bottom: 30px;
+      }
+
+      .metric-box {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 8px;
+        text-align: center;
+      }
+
+      .metric-box h3 {
+        font-size: 0.9em;
+        text-transform: uppercase;
+        margin-bottom: 10px;
+        opacity: 0.9;
+      }
+
+      .metric-box .value {
+        font-size: 2.5em;
+        font-weight: bold;
+      }
+
+      .table-responsive {
+        overflow-x: auto;
+        margin-bottom: 20px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 20px 0;
+      }
+
+      th {
+        background-color: #667eea;
+        color: white;
+        padding: 15px;
+        text-align: left;
+        font-weight: 600;
+      }
+
+      td {
+        padding: 12px 15px;
+        border-bottom: 1px solid #eee;
+      }
+
+      tr:hover {
+        background-color: #f9f9f9;
+      }
+
+      .plot-container {
+        text-align: center;
+        margin: 30px 0;
+      }
+
+      .plot-container img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 8px;
+      }
+
+      .loading {
+        text-align: center;
+        color: #667eea;
+        padding: 20px;
+      }
+
+      .spinner {
+        border: 3px solid #f3f3f3;
+        border-top: 3px solid #667eea;
+        border-radius: 50%;
+        width: 30px;
+        height: 30px;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 10px;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      .prediction-form {
+        background: white;
+        padding: 25px;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        margin-bottom: 30px;
+      }
+
+      .form-group {
+        margin-bottom: 15px;
+      }
+
+      .form-group label {
+        display: block;
+        margin-bottom: 5px;
+        color: #333;
+        font-weight: 600;
+      }
+
+      .form-group input {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        font-size: 1em;
+      }
+
+      .form-group input:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 0 5px rgba(102, 126, 234, 0.3);
+      }
+
+      .btn {
+        background-color: #667eea;
+        color: white;
+        padding: 12px 30px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 1em;
+        font-weight: 600;
+        transition: background 0.3s;
+      }
+
+      .btn:hover {
+        background-color: #764ba2;
+      }
+
+      .prediction-result {
+        background: #f0f4ff;
+        padding: 20px;
+        border-radius: 8px;
+        margin-top: 20px;
+        border-left: 4px solid #667eea;
+        display: none;
+      }
+
+      .prediction-result.show {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="/">🏠 Home</a>
+      <a href="/dashboard">📊 Dashboard</a>
+      <a href="/results">📈 Results</a>
+    </nav>
+
+    <div class="container">
+      <h1>📈 Model Results</h1>
+
+      <!-- Overall Metrics -->
+      <div class="result-card">
+        <h2>Overall Performance</h2>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <h3>Accuracy</h3>
+            <div class="value">{{ results.accuracy }}</div>
+          </div>
+          <div class="metric-box">
+            <h3>Macro Precision</h3>
+            <div class="value">{{ results.macro_precision }}</div>
+          </div>
+          <div class="metric-box">
+            <h3>Macro Recall</h3>
+            <div class="value">{{ results.macro_recall }}</div>
+          </div>
+          <div class="metric-box">
+            <h3>Macro F1-Score</h3>
+            <div class="value">{{ results.macro_f1 }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Confusion Matrix -->
+      <div class="result-card">
+        <h2>Confusion Matrix</h2>
+        <div id="plot-cm" class="loading">
+          <div class="spinner"></div>
+          Loading...
+        </div>
+      </div>
+
+      <!-- Per-Class Metrics -->
+      <div class="result-card">
+        <h2>Per-Class Metrics</h2>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Class</th>
+                <th>Precision</th>
+                <th>Recall</th>
+                <th>F1-Score</th>
+                <th>Support</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for class_name, metrics in results.class_metrics.items() %}
+              <tr>
+                <td><strong>{{ class_name }}</strong></td>
+                <td>{{ "%.4f"|format(metrics.precision) }}</td>
+                <td>{{ "%.4f"|format(metrics.recall) }}</td>
+                <td>{{ "%.4f"|format(metrics.f1_score) }}</td>
+                <td>{{ metrics.support }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Test Predictions -->
+      <div class="prediction-form">
+        <h2>🔮 Make a Prediction</h2>
+        <p style="margin-bottom: 20px; color: #666">
+          Enter feature values to get a prediction
+        </p>
+        <form id="predictForm">
+          <div class="form-group">
+            <label>Area</label>
+            <input
+              type="number"
+              id="area"
+              step="0.01"
+              value="76825.25"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>Perimeter</label>
+            <input
+              type="number"
+              id="perimeter"
+              step="0.01"
+              value="524.20"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>MajorAxisLength</label>
+            <input
+              type="number"
+              id="majoraxis"
+              step="0.01"
+              value="306.52"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>MinorAxisLength</label>
+            <input
+              type="number"
+              id="minoraxis"
+              step="0.01"
+              value="319.20"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>Eccentricity</label>
+            <input
+              type="number"
+              id="eccentricity"
+              step="0.0001"
+              value="0.5355"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>ConvexArea</label>
+            <input
+              type="number"
+              id="convexarea"
+              step="0.01"
+              value="78163.00"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>Extent</label>
+            <input
+              type="number"
+              id="extent"
+              step="0.0001"
+              value="0.8880"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>Solidity</label>
+            <input
+              type="number"
+              id="solidity"
+              step="0.0001"
+              value="0.9829"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>Roundness</label>
+            <input
+              type="number"
+              id="roundness"
+              step="0.0001"
+              value="0.9243"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>Compactness</label>
+            <input
+              type="number"
+              id="compactness"
+              step="0.0001"
+              value="0.8084"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>ShapeFactor1</label>
+            <input
+              type="number"
+              id="sf1"
+              step="0.0001"
+              value="0.5222"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>ShapeFactor2</label>
+            <input
+              type="number"
+              id="sf2"
+              step="0.0001"
+              value="0.5637"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>ShapeFactor3</label>
+            <input
+              type="number"
+              id="sf3"
+              step="0.0001"
+              value="0.7527"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>ShapeFactor4</label>
+            <input
+              type="number"
+              id="sf4"
+              step="0.0001"
+              value="0.8460"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>AspectRatio</label>
+            <input
+              type="number"
+              id="aspectratio"
+              step="0.0001"
+              value="0.9603"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label>Roundness2</label>
+            <input
+              type="number"
+              id="roundness2"
+              step="0.0001"
+              value="0.7684"
+              required
+            />
+          </div>
+
+          <button type="submit" class="btn">Predict</button>
+        </form>
+
+        <div id="prediction-result" class="prediction-result">
+          <h3>Prediction Result</h3>
+          <p><strong>Predicted Class:</strong> <span id="pred-class"></span></p>
+          <p><strong>Confidence:</strong> <span id="pred-conf"></span></p>
+          <details>
+            <summary>Class Probabilities</summary>
+            <table style="margin-top: 10px">
+              <thead>
+                <tr>
+                  <th>Class</th>
+                  <th>Probability</th>
+                </tr>
+              </thead>
+              <tbody id="prob-table"></tbody>
+            </table>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      async function loadPlot(plotType, elementId) {
+        try {
+          const response = await fetch(`/plot/${plotType}`);
+          const html = await response.text();
+          document.getElementById(elementId).innerHTML = html;
+        } catch (error) {
+          document.getElementById(
+            elementId
+          ).innerHTML = `<p style="color: red;">Error loading plot: ${error.message}</p>`;
+        }
+      }
+
+      // Load confusion matrix when page loads
+      window.addEventListener("load", () => {
+        loadPlot("confusion_matrix", "plot-cm");
+      });
+
+      // Prediction form submission
+      document
+        .getElementById("predictForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+
+          const features = [
+            parseFloat(document.getElementById("area").value),
+            parseFloat(document.getElementById("perimeter").value),
+            parseFloat(document.getElementById("majoraxis").value),
+            parseFloat(document.getElementById("minoraxis").value),
+            parseFloat(document.getElementById("eccentricity").value),
+            parseFloat(document.getElementById("convexarea").value),
+            parseFloat(document.getElementById("extent").value),
+            parseFloat(document.getElementById("solidity").value),
+            parseFloat(document.getElementById("roundness").value),
+            parseFloat(document.getElementById("compactness").value),
+            parseFloat(document.getElementById("sf1").value),
+            parseFloat(document.getElementById("sf2").value),
+            parseFloat(document.getElementById("sf3").value),
+            parseFloat(document.getElementById("sf4").value),
+            parseFloat(document.getElementById("aspectratio").value),
+            parseFloat(document.getElementById("roundness2").value),
+          ];
+
+          try {
+            const response = await fetch("/predict", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ features }),
+            });
+
+            const data = await response.json();
+
+            if (data.error) {
+              alert("Error: " + data.error);
+            } else {
+              document.getElementById("pred-class").textContent =
+                data.predicted_class;
+              document.getElementById("pred-conf").textContent =
+                (parseFloat(data.confidence) * 100).toFixed(2) + "%";
+
+              // Fill probability table
+              const probTable = document.getElementById("prob-table");
+              probTable.innerHTML = "";
+              for (const [cls, prob] of Object.entries(data.probabilities)) {
+                const row = `<tr><td>${cls}</td><td>${(
+                  parseFloat(prob) * 100
+                ).toFixed(2)}%</td></tr>`;
+                probTable.innerHTML += row;
+              }
+
+              document
+                .getElementById("prediction-result")
+                .classList.add("show");
+            }
+          } catch (error) {
+            alert("Error making prediction: " + error.message);
+          }
+        });
+    </script>
+  </body>
+</html>
